@@ -5,6 +5,8 @@ import Footer from "../components/Footer.astro";
 import BackToTop from "../components/BackToTop.astro";
 import ScrollReveal from "../components/ScrollReveal.astro";
 import MediaPlayer from "../components/MediaPlayer.astro";
+import SoundCloudPlayer from "../components/SoundCloudPlayer.astro";
+import { soundCloudArtworkBackground } from "../lib/soundcloud-artwork";
 import { getFeaturedMessage } from "../lib/messages";
 import { getAllSeries, sortSeriesNewestFirst } from "../lib/series";
 
@@ -35,32 +37,36 @@ const previewSeries = series.slice(0, 3);
     </section>
 
     <!-- Destacado: el track más reciente del playlist más reciente -->
-    {featured && (
-      <section class="px-6 pb-20 md:pb-28">
+      <section data-live-featured class="px-6 pb-20 md:pb-28">
         <div class="mx-auto max-w-6xl">
           <p class="text-eyebrow uppercase tracking-[0.3em] text-text-secondary mb-6 flex items-center gap-3">
             Destacado
           </p>
 
           <div data-reveal class="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-14 items-center">
-            <MediaPlayer
-              id="featured-player"
-              provider={featured.provider}
-              youtubeId={featured.youtubeId}
-              soundcloudUrl={featured.soundcloudUrl}
-              title={featured.title}
-            />
+            <div id="featured-player" data-live-featured-player>
+              {featured ? (
+                <MediaPlayer
+                  provider={featured.provider}
+                  youtubeId={featured.youtubeId}
+                  soundcloudUrl={featured.soundcloudUrl}
+                  title={featured.title}
+                />
+              ) : (
+                <SoundCloudPlayer url="" title="Cargando el mensaje más reciente…" />
+              )}
+            </div>
 
             <div>
               <p class="text-eyebrow uppercase tracking-[0.25em] text-text-secondary mb-3">
                 Último mensaje
               </p>
-              <h2 class="text-h2 font-bold mb-4 text-balance">{featured.title}</h2>
+              <h2 data-featured-title class="text-h2 font-bold mb-4 text-balance">{featured?.title ?? "Cargando…"}</h2>
               <p class="text-small text-text-secondary mb-5">
-                Serie: {featured.series}
-                {featured.pastor && <> &nbsp;|&nbsp; {featured.pastor}</>}
+                Serie: <span data-featured-series>{featured?.series ?? "SoundCloud"}</span>
+                {featured?.pastor && <> &nbsp;|&nbsp; {featured.pastor}</>}
               </p>
-              {featured.description && (
+              {featured?.description && (
                 <p class="text-body text-text-secondary mb-7 max-w-md">
                   {featured.description}
                 </p>
@@ -68,6 +74,7 @@ const previewSeries = series.slice(0, 3);
               <a
                 href="#featured-player"
                 data-scroll-to-player
+                hidden={!featured}
                 class="inline-flex items-center rounded-full bg-accent px-7 py-3 text-small font-semibold uppercase tracking-wide text-bg transition-transform hover:scale-[1.03]"
               >
                 Escuchar
@@ -76,7 +83,6 @@ const previewSeries = series.slice(0, 3);
           </div>
         </div>
       </section>
-    )}
 
     <!-- Preview de series (las últimas 3; el buscador y el listado completo
          viven en /mensajes/series) -->
@@ -92,16 +98,17 @@ const previewSeries = series.slice(0, 3);
           </a>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div data-live-recent-series-grid class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {previewSeries.map((serie) => (
             <a
               href={`/mensajes/series/${serie.slug}`}
+              data-soundcloud-url={serie.soundcloudUrl}
               data-reveal
               class="group block overflow-hidden rounded-card bg-bg-block transition-transform hover:-translate-y-1"
             >
               <div
                 class="aspect-[16/10] bg-bg-block-secondary bg-cover bg-center"
-                style={serie.thumbnail ? `background-image:url(${serie.thumbnail})` : undefined}
+                style={serie.thumbnail ? { backgroundImage: soundCloudArtworkBackground(serie.thumbnail) } : undefined}
               ></div>
               <div class="p-5">
                 <h3 class="text-body-lg font-bold mb-1 capitalize group-hover:text-accent transition-colors">
@@ -141,6 +148,55 @@ const previewSeries = series.slice(0, 3);
 </Layout>
 
 <script>
+  import { createSoundCloudSeriesCard, fetchSoundCloudCatalog } from "../lib/soundcloud-client";
+
+  async function refreshLiveMessages() {
+    const featureContainer = document.querySelector<HTMLElement>("[data-live-featured-player]");
+    if (!featureContainer) return;
+    const featuredSection = featureContainer.closest<HTMLElement>("[data-live-featured]");
+
+    try {
+      const catalog = await fetchSoundCloudCatalog();
+      if (!featureContainer.isConnected) return;
+      const recentGrid = document.querySelector<HTMLElement>("[data-live-recent-series-grid]");
+      if (recentGrid) {
+        const internalLinks = new Map(
+          Array.from(recentGrid.querySelectorAll<HTMLElement>("[data-soundcloud-url]"))
+            .map((card) => [card.dataset.soundcloudUrl ?? "", (card as HTMLAnchorElement).getAttribute("href") ?? ""])
+        );
+        recentGrid.replaceChildren(...catalog.series.slice(0, 3).map((serie) =>
+          createSoundCloudSeriesCard(serie, internalLinks.get(serie.soundcloudUrl) || null)
+        ));
+      }
+
+      const customPlayer = featureContainer.querySelector<HTMLElement>("[data-sc-player]");
+      if (!customPlayer) return;
+      const featured = catalog.featured;
+      if (featured) {
+        const title = document.querySelector<HTMLElement>("[data-featured-title]");
+        const series = document.querySelector<HTMLElement>("[data-featured-series]");
+        title && (title.textContent = featured.title);
+        series && (series.textContent = featured.series);
+
+        customPlayer.dataset.url = featured.permalinkUrl;
+        customPlayer.dispatchEvent(new CustomEvent("soundcloud:source-change", {
+          bubbles: true,
+          detail: { url: featured.permalinkUrl, title: featured.title, artwork: featured.artwork },
+        }));
+        featuredSection?.querySelector("[data-scroll-to-player]")?.removeAttribute("hidden");
+      } else if (featuredSection) {
+        featuredSection.hidden = true;
+      }
+    } catch (error) {
+      console.error("No se pudo actualizar Mensajes desde SoundCloud:", error);
+      if (featureContainer.querySelector('[data-sc-player][data-url=""]') && featuredSection) {
+        featuredSection.hidden = true;
+      }
+    }
+  }
+
+  document.addEventListener("astro:page-load", refreshLiveMessages);
+
   document.addEventListener("astro:page-load", () => {
     // El botón "Escuchar" hace scroll hasta el reproductor destacado y,
     // además, dispara su reproducción automáticamente.

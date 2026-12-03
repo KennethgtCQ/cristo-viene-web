@@ -1,6 +1,7 @@
 ---
 import { Image } from "astro:assets";
 import artworkPlaceholder from "../images/logo_negro.png";
+import { soundCloudArtworkUrl } from "../lib/soundcloud-artwork";
 
 // Reproductor de SoundCloud 100% personalizado.
 //
@@ -45,10 +46,10 @@ const { url, title, thumbnail, variant = "track", id } = Astro.props;
     <div class="relative h-32 w-32 shrink-0 overflow-hidden rounded-xl bg-bg-block">
       <Image
         data-sc-artwork
-        src={thumbnail ?? artworkPlaceholder}
+        src={thumbnail ? soundCloudArtworkUrl(thumbnail) : artworkPlaceholder}
         alt=""
-        width={256}
-        height={256}
+        width={384}
+        height={384}
         class:list={["h-full w-full object-cover", !thumbnail && "hidden"]}
       />
     </div>
@@ -103,21 +104,55 @@ const { url, title, thumbnail, variant = "track", id } = Astro.props;
 </div>
 
 <script>
+  import { soundCloudArtworkUrl } from "../lib/soundcloud-artwork";
+
   declare global {
     interface Window {
       SC: any;
     }
   }
 
+  let sdkLoading: Promise<void> | undefined;
+
   function loadSoundCloudSdk(): Promise<void> {
-    return new Promise((resolve) => {
-      if (window.SC) return resolve();
+    if (window.SC) return Promise.resolve();
+    sdkLoading ??= new Promise<void>((resolve, reject) => {
       const script = document.createElement("script");
       script.src = "https://w.soundcloud.com/player/api.js";
       script.onload = () => resolve();
+      script.onerror = () => {
+        sdkLoading = undefined;
+        script.remove();
+        reject(new Error("No se pudo cargar el reproductor de SoundCloud."));
+      };
       document.head.appendChild(script);
     });
+    return sdkLoading;
   }
+
+  function updateArtwork(container: HTMLElement, source?: string | null) {
+    const img = container.querySelector<HTMLImageElement>("[data-sc-artwork]");
+    if (!img || !source) return;
+    const larger = soundCloudArtworkUrl(source);
+    img.removeAttribute("srcset");
+    img.removeAttribute("sizes");
+    img.onerror = larger === source ? null : () => {
+      img.onerror = null;
+      img.src = source;
+    };
+    img.src = larger;
+    img.classList.remove("hidden");
+  }
+
+  document.addEventListener("soundcloud:source-change", (event) => {
+    const { target } = event;
+    if (!(target instanceof HTMLElement)) return;
+    const { title, artwork } = (event as CustomEvent<{ title?: string; artwork?: string }>).detail;
+    const label = target.querySelector("[data-sc-title]");
+    if (label && title) label.textContent = title;
+    updateArtwork(target, artwork);
+    if (target.dataset.scInitialized !== "true") void initSoundCloudPlayers();
+  });
 
   function formatTime(ms: number) {
     const totalSeconds = Math.floor(ms / 1000);
@@ -127,14 +162,19 @@ const { url, title, thumbnail, variant = "track", id } = Astro.props;
   }
 
   async function initSoundCloudPlayers() {
-    const containers = document.querySelectorAll<HTMLElement>("[data-sc-player]");
+    const containers = document.querySelectorAll<HTMLElement>('[data-sc-player][data-url]:not([data-url=""])');
     if (containers.length === 0) return;
 
-    await loadSoundCloudSdk();
+    try {
+      await loadSoundCloudSdk();
+    } catch (error) {
+      console.error(error);
+      return;
+    }
 
     containers.forEach((container) => {
       // Evita inicializar dos veces el mismo reproductor (ej. navegación de Astro).
-      if (container.dataset.scInitialized === "true") return;
+      if (!container.isConnected || container.dataset.scInitialized === "true") return;
       container.dataset.scInitialized = "true";
 
       const url = container.dataset.url;
@@ -145,12 +185,17 @@ const { url, title, thumbnail, variant = "track", id } = Astro.props;
       iframe.src = `https://w.soundcloud.com/player/?${params.toString()}`;
 
       const widget = window.SC.Widget(iframe);
+      container.addEventListener("soundcloud:source-change", (event) => {
+        const customEvent = event as CustomEvent<{ url: string }>;
+        if (!customEvent.detail?.url) return;
+        container.dataset.url = customEvent.detail.url;
+        widget.load(customEvent.detail.url, { auto_play: false });
+      });
 
       const toggleBtn = container.querySelector<HTMLButtonElement>("[data-sc-toggle]")!;
       const iconPlay = container.querySelector<SVGElement>("[data-sc-icon-play]")!;
       const iconPause = container.querySelector<SVGElement>("[data-sc-icon-pause]")!;
       const titleEl = container.querySelector<HTMLElement>("[data-sc-title]");
-      const artworkEl = container.querySelector<HTMLImageElement>("[data-sc-artwork]");
       const progressTrack = container.querySelector<HTMLElement>("[data-sc-progress-track]")!;
       const progressFill = container.querySelector<HTMLElement>("[data-sc-progress-fill]")!;
       const timeEl = container.querySelector<HTMLElement>("[data-sc-time]")!;
@@ -179,19 +224,14 @@ const { url, title, thumbnail, variant = "track", id } = Astro.props;
 
         widget.getCurrentSound((sound: any) => {
           if (sound?.title && titleEl) titleEl.textContent = sound.title;
-          if (sound?.artwork_url && artworkEl) {
-            artworkEl.removeAttribute("srcset");
-            artworkEl.removeAttribute("sizes");
-            artworkEl.src = sound.artwork_url.replace("-large", "-t200x200");
-            artworkEl.classList.remove("hidden");
-          }
+          updateArtwork(container, sound?.artwork_url);
         });
 
         if (trackListEl) {
           widget.getSounds((sounds: any[]) => {
             trackListEl.innerHTML = sounds
               .map(
-                (s, i) => `
+                (_, i) => `
                 <li>
                   <button
                     type="button"
@@ -199,15 +239,17 @@ const { url, title, thumbnail, variant = "track", id } = Astro.props;
                     class="flex w-full items-center gap-3 px-5 py-3 text-left text-text-primary transition-colors hover:bg-bg-block"
                   >
                     <span class="w-6 shrink-0 text-center text-small tabular-nums text-text-secondary">${i + 1}</span>
-                    <span class="flex-1 truncate text-body">${s.title}</span>
+                    <span data-sc-track-title class="flex-1 truncate text-body"></span>
                   </button>
                 </li>`
               )
               .join("");
 
             trackListEl.querySelectorAll<HTMLButtonElement>("[data-sc-track-index]").forEach((btn) => {
+              const index = Number(btn.dataset.scTrackIndex);
+              const trackTitle = btn.querySelector("[data-sc-track-title]");
+              if (trackTitle) trackTitle.textContent = sounds[index]?.title ?? "";
               btn.addEventListener("click", () => {
-                const index = Number(btn.dataset.scTrackIndex);
                 widget.skip(index);
                 widget.play();
               });
@@ -234,12 +276,7 @@ const { url, title, thumbnail, variant = "track", id } = Astro.props;
         widget.getDuration((d: number) => (duration = d));
         widget.getCurrentSound((sound: any) => {
           if (sound?.title && titleEl) titleEl.textContent = sound.title;
-          if (sound?.artwork_url && artworkEl) {
-            artworkEl.removeAttribute("srcset");
-            artworkEl.removeAttribute("sizes");
-            artworkEl.src = sound.artwork_url.replace("-large", "-t200x200");
-            artworkEl.classList.remove("hidden");
-          }
+          updateArtwork(container, sound?.artwork_url);
           widget.getCurrentSoundIndex?.((index: number) => highlightActiveTrack(index));
         });
       });

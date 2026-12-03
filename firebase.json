@@ -1,0 +1,25 @@
+{
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "cristo-viene-web"
+    }
+  ],
+  "hosting": {
+    "public": "dist",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "/api/soundcloud",
+        "function": {
+          "functionId": "soundcloudCatalog",
+          "region": "us-central1"
+        }
+      }
+    ]
+  }
+}

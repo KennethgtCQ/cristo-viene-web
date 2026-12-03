@@ -6,6 +6,7 @@ import Footer from "../../../components/Footer.astro";
 import BackToTop from "../../../components/BackToTop.astro";
 import ScrollReveal from "../../../components/ScrollReveal.astro";
 import { getAllSeries, sortSeriesNewestFirst } from "../../../lib/series";
+import { soundCloudArtworkBackground } from "../../../lib/soundcloud-artwork";
 
 const series = sortSeriesNewestFirst(await getAllSeries());
 
@@ -41,7 +42,6 @@ const years = [
           </label>
 
           <!-- Dropdown de año (lista propia, accesible por teclado) -->
-          {years.length > 0 && (
             <div class="relative" data-year-dropdown>
               <button
                 type="button"
@@ -104,7 +104,6 @@ const years = [
                 ))}
               </ul>
             </div>
-          )}
         </div>
 
         <p id="series-empty-state" class="hidden text-body text-text-secondary text-center mt-10">
@@ -119,6 +118,7 @@ const years = [
           <a
             href={`/mensajes/series/${serie.slug}`}
             data-series-card
+            data-soundcloud-url={serie.soundcloudUrl}
             data-title={serie.title.toLowerCase()}
             data-year={serie.year ?? ""}
             data-reveal
@@ -126,7 +126,7 @@ const years = [
           >
             <div
               class="aspect-[16/10] bg-bg-block-secondary bg-cover bg-center"
-              style={serie.thumbnail ? `background-image:url(${serie.thumbnail})` : undefined}
+              style={serie.thumbnail ? { backgroundImage: soundCloudArtworkBackground(serie.thumbnail) } : undefined}
             ></div>
             <div class="p-5">
               <h3 class="mb-1 text-body-lg font-bold capitalize transition-colors group-hover:text-accent">
@@ -169,10 +169,34 @@ const years = [
 <script>
   import { gsap } from "gsap";
   import { ScrollTrigger } from "gsap/ScrollTrigger";
+  import { createSoundCloudSeriesCard, fetchSoundCloudCatalog, renderYearOptions } from "../../../lib/soundcloud-client";
 
   gsap.registerPlugin(ScrollTrigger);
 
   let teardown: (() => void) | null = null;
+
+  async function refreshLiveSeries() {
+    try {
+      const catalog = await fetchSoundCloudCatalog();
+      const grid = document.getElementById("series-grid");
+      const yearList = document.getElementById("series-year-list");
+      if (!grid) return;
+
+      const internalLinks = new Map(
+        Array.from(grid.querySelectorAll<HTMLElement>("[data-series-card]"))
+          .map((card) => [card.dataset.soundcloudUrl ?? "", (card as HTMLAnchorElement).getAttribute("href") ?? ""])
+      );
+      grid.replaceChildren(...catalog.series.map((serie) =>
+        createSoundCloudSeriesCard(serie, internalLinks.get(serie.soundcloudUrl) || null)
+      ));
+
+      const years = [...new Set(catalog.series.map((serie) => serie.year).filter((year): year is number => Boolean(year)))].sort((a, b) => b - a);
+      if (yearList) renderYearOptions(yearList, years);
+      document.dispatchEvent(new CustomEvent("soundcloud:catalog-updated"));
+    } catch (error) {
+      console.error("No se pudo actualizar la lista de series desde SoundCloud:", error);
+    }
+  }
 
   function initSeriesFilters() {
     teardown?.();
@@ -185,6 +209,7 @@ const years = [
     const cards = Array.from(document.querySelectorAll<HTMLElement>("[data-series-card]"));
     const emptyState = document.getElementById("series-empty-state");
     const loadMore = document.getElementById("series-load-more");
+    const controller = new AbortController();
     const pageSize = 9;
     let shownCount = pageSize;
 
@@ -235,6 +260,7 @@ const years = [
     const dropdown = document.querySelector<HTMLElement>("[data-year-dropdown]");
     if (!dropdown) {
       teardown = () => {
+        controller.abort();
         search.removeEventListener("input", onSearch);
         loadMore?.removeEventListener("click", showNextPage);
         loadMoreObserver?.disconnect();
@@ -270,7 +296,7 @@ const years = [
         { opacity: 0, y: -6 },
         { opacity: 1, y: 0, duration: 0.18, ease: "power2.out", clearProps: "opacity,transform" }
       );
-      document.addEventListener("click", onOutsideClick);
+      document.addEventListener("click", onOutsideClick, { signal: controller.signal });
     }
 
     function close() {
@@ -291,7 +317,7 @@ const years = [
       applyFilters();
     }
 
-    button.addEventListener("click", () => (isOpen() ? close() : open()));
+    button.addEventListener("click", () => (isOpen() ? close() : open()), { signal: controller.signal });
 
     button.addEventListener("keydown", (event) => {
       switch (event.key) {
@@ -333,28 +359,28 @@ const years = [
           close();
           break;
       }
-    });
+    }, { signal: controller.signal });
 
     // Evita que el clic en la barra espaciadora dispare un segundo "click" (Firefox).
     button.addEventListener("keyup", (event) => {
       if (event.key === " ") event.preventDefault();
-    });
+    }, { signal: controller.signal });
 
     // Mantiene el foco en el botón al hacer clic en una opción.
-    list.addEventListener("mousedown", (event) => event.preventDefault());
+    list.addEventListener("mousedown", (event) => event.preventDefault(), { signal: controller.signal });
 
     list.addEventListener("pointermove", (event) => {
       const option = (event.target as HTMLElement).closest<HTMLElement>('[role="option"]');
       if (option) setActive(options.indexOf(option));
-    });
+    }, { signal: controller.signal });
 
     list.addEventListener("click", (event) => {
       const option = (event.target as HTMLElement).closest<HTMLElement>('[role="option"]');
       if (option) choose(options.indexOf(option));
-    });
+    }, { signal: controller.signal });
 
     teardown = () => {
-      document.removeEventListener("click", onOutsideClick);
+      controller.abort();
       search.removeEventListener("input", onSearch);
       loadMore?.removeEventListener("click", showNextPage);
       loadMoreObserver?.disconnect();
@@ -362,6 +388,8 @@ const years = [
   }
 
   document.addEventListener("astro:page-load", initSeriesFilters);
+  document.addEventListener("astro:page-load", refreshLiveSeries);
+  document.addEventListener("soundcloud:catalog-updated", initSeriesFilters);
   document.addEventListener("astro:before-swap", () => {
     teardown?.();
     teardown = null;

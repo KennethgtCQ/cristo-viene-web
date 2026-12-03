@@ -6,26 +6,29 @@ import BackToTop from "../../../components/BackToTop.astro";
 import SoundCloudPlayer from "../../../components/SoundCloudPlayer.astro";
 import { getAllSeries, type ResolvedSeries } from "../../../lib/series";
 
-// Genera una página estática por cada serie (ver src/lib/series.ts para
-// agregar una serie nueva — no hay que tocar este archivo).
 export async function getStaticPaths() {
   const series = await getAllSeries();
-  return series.map((s) => ({
-    params: { slug: s.slug },
-    props: { serie: s },
-  }));
+  return [
+    { params: { slug: "_catalogo" }, props: { serie: null } },
+    ...series.map((serie) => ({ params: { slug: serie.slug }, props: { serie } })),
+  ];
 }
 
 interface Props {
-  serie: ResolvedSeries;
+  serie: ResolvedSeries | null;
 }
 
 const { serie } = Astro.props;
+const title = serie?.title ?? "Serie de mensajes";
+const metadata = [
+  serie?.trackCount != null ? `${serie.trackCount} mensajes` : "",
+  serie?.year,
+].filter(Boolean).join(" · ");
 ---
 
-<Layout title={`${serie.title} — Cristo Viene`}>
+<Layout title={`${title} — Cristo Viene`}>
   <Navbar />
-  <main>
+  <main data-live-series-detail={serie ? undefined : ""}>
     <section class="px-6 pt-36 pb-10 md:pt-44 md:pb-14">
       <div class="mx-auto max-w-4xl">
         <a
@@ -37,23 +40,20 @@ const { serie } = Astro.props;
         <p class="text-eyebrow uppercase tracking-[0.3em] text-text-secondary mb-4">
           Serie
         </p>
-        <h1 class="text-h2 font-bold capitalize text-balance mb-3">{serie.title}</h1>
-        {serie.trackCount && (
-          <p class="text-body text-text-secondary">
-            {serie.trackCount} mensajes{serie.year ? ` · ${serie.year}` : ""}
-          </p>
-        )}
+        <h1 data-series-title class="text-h2 font-bold capitalize text-balance mb-3">{title}</h1>
+        <p data-series-metadata class="text-body text-text-secondary">{metadata}</p>
+        {!serie && <p data-series-status role="status" class="text-body text-text-secondary">Cargando serie…</p>}
       </div>
     </section>
 
     <!-- Reproductor personalizado: portada, play/pausa, progreso y la
          lista completa de tracks del playlist, todo con nuestros estilos. -->
-    <section class="px-6 pb-24 md:pb-32">
+    <section data-series-player hidden={!serie} class="px-6 pb-24 md:pb-32">
       <div class="mx-auto max-w-2xl">
         <SoundCloudPlayer
-          url={serie.soundcloudUrl}
-          title={serie.title}
-          thumbnail={serie.thumbnail}
+          url={serie?.soundcloudUrl ?? ""}
+          title={title}
+          thumbnail={serie?.thumbnail}
           variant="playlist"
         />
       </div>
@@ -62,3 +62,48 @@ const { serie } = Astro.props;
   <Footer />
   <BackToTop />
 </Layout>
+
+<script>
+  import { fetchSoundCloudCatalog } from "../../../lib/soundcloud-client";
+
+  document.addEventListener("astro:page-load", async () => {
+    const detail = document.querySelector<HTMLElement>("[data-live-series-detail]");
+    if (!detail) return;
+
+    const status = detail.querySelector<HTMLElement>("[data-series-status]")!;
+    const slug = new URLSearchParams(window.location.search).get("serie");
+    if (!slug) {
+      status.textContent = "Selecciona una serie del catálogo.";
+      return;
+    }
+
+    try {
+      const catalog = await fetchSoundCloudCatalog();
+      if (!detail.isConnected) return;
+      const serie = catalog.series.find((entry) => entry.slug === slug);
+      if (!serie) {
+        status.textContent = "Esta serie ya no está disponible.";
+        return;
+      }
+
+      document.title = `${serie.title} — Cristo Viene`;
+      detail.querySelector("[data-series-title]")!.textContent = serie.title;
+      detail.querySelector("[data-series-metadata]")!.textContent = [
+        serie.trackCount != null ? `${serie.trackCount} mensajes` : "",
+        serie.year,
+      ].filter(Boolean).join(" · ");
+
+      const player = detail.querySelector<HTMLElement>("[data-sc-player]")!;
+      player.dataset.url = serie.soundcloudUrl;
+      status.hidden = true;
+      detail.querySelector<HTMLElement>("[data-series-player]")!.hidden = false;
+      player.dispatchEvent(new CustomEvent("soundcloud:source-change", {
+        bubbles: true,
+        detail: { url: serie.soundcloudUrl, title: serie.title, artwork: serie.thumbnail },
+      }));
+    } catch (error) {
+      status.textContent = "No pudimos cargar la serie. Inténtalo de nuevo en unos minutos.";
+      console.error("No se pudo cargar la serie de SoundCloud:", error);
+    }
+  });
+</script>
