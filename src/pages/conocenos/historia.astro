@@ -1,0 +1,614 @@
+---
+import { Image } from "astro:assets";
+import Layout from "../../layouts/Layout.astro";
+import Navbar from "../../components/Navbar.astro";
+import Footer from "../../components/Footer.astro";
+import TeamPhoto from "../../components/TeamPhoto.astro";
+import { HERO, EVENTS, STORY } from "../../lib/historia";
+
+// El párrafo se divide en palabras para poder "encenderlas" con el scroll.
+const words = STORY.paragraph.split(/\s+/);
+---
+
+<Layout
+  title="Nuestra historia — Cristo Viene"
+  description="Recorre la cronología de la Iglesia Cristo Viene desde 1890: misioneros, familias fundadoras, el templo y el crecimiento de la congregación."
+>
+  <Navbar />
+
+  <main data-history>
+    <!--
+      ESCENA FIJA: la cabecera y la cronología se apilan en una misma pantalla
+      que se "clava" (pin) mientras dura el recorrido por los años.
+    -->
+    <div data-stage>
+      <!-- 1 · Cabecera -->
+      <section data-hero>
+        {HERO.image && (
+          <div data-hero-image class="hero-image" aria-hidden="true">
+            <Image src={HERO.image} alt="" loading="eager" class="h-full w-full object-cover grayscale" />
+            <div class="absolute inset-0 bg-bg/55"></div>
+          </div>
+        )}
+
+        <div data-hero-content class="relative mx-auto max-w-xl">
+          <h1 data-hero-title class="text-hero font-bold text-balance">{HERO.title}</h1>
+          <p data-hero-sub class="mx-auto mt-6 max-w-xs text-body text-text-secondary">
+            {HERO.subtitle}
+          </p>
+        </div>
+
+        <div
+          data-hero-cue
+          class="absolute inset-x-0 bottom-8 flex flex-col items-center gap-2 text-eyebrow uppercase tracking-[0.3em] text-text-secondary"
+        >
+          <span>Desliza</span>
+          <svg class="cue-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </div>
+      </section>
+
+      <!-- 2 · Cronología -->
+      <section data-timeline aria-label="Cronología de la iglesia">
+        <h2 class="sr-only">Cronología de la iglesia</h2>
+
+        <div class="tl-frame">
+          <div data-line class="tl-line" aria-hidden="true"></div>
+
+          <ol class="tl-list">
+            {EVENTS.map((event) => (
+              <li data-item class="tl-item">
+                <time data-year class="tl-year" datetime={event.year}>{event.year}</time>
+                <span class="tl-mid" aria-hidden="true"><span data-dot class="tl-dot"></span></span>
+                <p data-desc class="tl-desc text-small text-text-primary md:text-body">{event.text}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+    </div>
+
+    <!-- 3 · Historia + retrato -->
+    <section data-story class="px-6 py-24 md:py-36">
+      <div class="mx-auto grid max-w-5xl gap-12 md:grid-cols-[minmax(0,1fr)_minmax(0,17rem)] md:items-center md:gap-16">
+        <div data-story-text class="order-2 md:order-1">
+          <p class="text-body-lg leading-relaxed text-text-primary">
+            {words.map((word) => (
+              <Fragment><span data-word>{word}</span>{" "}</Fragment>
+            ))}
+          </p>
+        </div>
+
+        <figure data-portrait class="order-1 mx-auto w-full max-w-[16rem] md:order-2 md:max-w-none">
+          <div data-portrait-frame class="portrait-frame rounded-sm bg-[#f3f0e8] p-3 pb-0 shadow-2xl">
+            <div class="relative aspect-4/5 overflow-hidden">
+              <div data-portrait-img class="absolute inset-0">
+                <TeamPhoto src={STORY.portrait.image} alt={STORY.portrait.alt} class="h-full w-full" />
+              </div>
+              <span data-shine class="portrait-shine" aria-hidden="true"></span>
+            </div>
+            <figcaption data-portrait-caption class="px-2 pb-3 pt-2.5 text-center text-[0.65rem] leading-snug text-neutral-600">
+              {STORY.portrait.caption}
+            </figcaption>
+          </div>
+        </figure>
+      </div>
+    </section>
+
+    <!-- 4 · Final -->
+    <section class="px-6 pb-24 md:pb-32">
+      <div class="mx-auto flex max-w-5xl flex-col items-center gap-8">
+        <div class="h-px w-16 bg-text-secondary/40" aria-hidden="true"></div>
+        <button
+          type="button"
+          data-back-to-top
+          class="group inline-flex items-center gap-3 rounded-full border border-text-secondary/50 px-7 py-3.5 text-body font-medium text-text-primary transition-colors hover:border-accent hover:text-accent"
+        >
+          <svg class="transition-transform duration-300 group-hover:-translate-y-1" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 19V5M6 11l6-6 6 6" />
+          </svg>
+          Volver al inicio
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <Footer />
+</Layout>
+
+<style>
+  [data-history] {
+    --tl-line: color-mix(in srgb, var(--raw-text-primary) 45%, transparent);
+  }
+
+  /* ---------- Cabecera ---------- */
+  [data-hero] {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    min-height: 100svh; /* "small viewport": no salta cuando el móvil oculta la barra del navegador */
+    padding: 7rem 1.5rem 6rem;
+    text-align: center;
+    overflow: hidden;
+  }
+
+  /* La foto se difumina con el fondo arriba y abajo. */
+  .hero-image {
+    position: absolute;
+    inset: 0;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 25%, #000 65%, transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 25%, #000 65%, transparent 100%);
+  }
+
+  .cue-arrow {
+    animation: cue 1.8s ease-in-out infinite;
+  }
+
+  @keyframes cue {
+    0%,
+    100% {
+      transform: translateY(0);
+      opacity: 0.5;
+    }
+    50% {
+      transform: translateY(6px);
+      opacity: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cue-arrow {
+      animation: none;
+    }
+  }
+
+  /* ---------- Cronología: modo estático (sin animación / movimiento reducido) ---------- */
+  [data-timeline] {
+    padding: 6rem 1.5rem;
+  }
+
+  .tl-frame {
+    position: relative;
+    max-width: 64rem;
+    margin-inline: auto;
+  }
+
+  .tl-line {
+    display: none;
+  }
+
+  .tl-item {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) 2rem minmax(0, 1.2fr);
+    align-items: center;
+    padding-block: 1.1rem;
+  }
+
+  .tl-year {
+    padding-right: 0.5rem;
+    text-align: right;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    font-size: clamp(1.75rem, 6vw, 2.75rem);
+    color: var(--raw-text-primary);
+    transform-origin: 100% 50%;
+  }
+
+  .tl-mid {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    align-self: stretch;
+  }
+
+  /* En modo estático la línea se dibuja por tramos, uno por cada evento. */
+  .tl-mid::before {
+    content: "";
+    position: absolute;
+    top: -1.1rem;
+    bottom: -1.1rem;
+    left: 50%;
+    width: 1px;
+    background: var(--tl-line);
+  }
+
+  .tl-dot {
+    position: relative;
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
+    background: var(--raw-text-primary);
+  }
+
+  .tl-desc {
+    padding-left: 0.5rem;
+    max-width: 28rem;
+  }
+
+  @media (min-width: 768px) {
+    .tl-item {
+      grid-template-columns: minmax(0, 1fr) 3rem minmax(0, 1.4fr);
+    }
+    .tl-year {
+      padding-right: 0.75rem;
+    }
+    .tl-desc {
+      padding-left: 0.75rem;
+    }
+  }
+
+  /* ---------- Cronología: modo animado (lo activa el script) ---------- */
+  [data-animated] [data-stage] {
+    position: relative;
+    height: 100vh;
+    height: 100svh;
+    overflow: hidden;
+  }
+
+  [data-animated] [data-hero] {
+    position: absolute;
+    inset: 0;
+    min-height: 0;
+  }
+
+  [data-animated] [data-timeline] {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    padding: 0 1.5rem;
+  }
+
+  [data-animated] .tl-frame {
+    width: 100%;
+    height: 100%;
+  }
+
+  [data-animated] .tl-list {
+    position: relative;
+    height: 100%;
+  }
+
+  [data-animated] .tl-item {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    padding-block: 0;
+  }
+
+  [data-animated] .tl-mid {
+    align-self: auto;
+  }
+
+  [data-animated] .tl-mid::before {
+    display: none;
+  }
+
+  /* El tamaño base es el del año activo; el script lo reduce para los demás. */
+  [data-animated] .tl-year {
+    font-size: clamp(2.375rem, 8vw, 4.75rem);
+    padding-right: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  [data-animated] .tl-dot {
+    width: 12px;
+    height: 12px;
+  }
+
+  /* La línea ocupa toda la pantalla y se desvanece arriba y abajo. Su posición
+     coincide con la columna central de las filas (mismas proporciones). */
+  [data-animated] .tl-line {
+    display: block;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    left: calc((100% - 2rem) * 0.4 + 1rem);
+    background: linear-gradient(to bottom, transparent 0%, var(--tl-line) 22%, var(--tl-line) 78%, transparent 100%);
+    transform-origin: 50% 50%;
+  }
+
+  @media (min-width: 768px) {
+    [data-animated] .tl-line {
+      left: calc((100% - 3rem) / 2.4 + 1.5rem);
+    }
+  }
+
+  /* ---------- Retrato ---------- */
+  /* Revelado con degradé: el script anima --reveal (de -35 a 100). Por defecto
+     (sin JS) vale 100 y la foto se ve completa. */
+  .portrait-frame {
+    --reveal: 100;
+    -webkit-mask-image: linear-gradient(to top, #000 calc(var(--reveal) * 1%), transparent calc(var(--reveal) * 1% + 30%));
+    mask-image: linear-gradient(to top, #000 calc(var(--reveal) * 1%), transparent calc(var(--reveal) * 1% + 30%));
+  }
+
+  /* Destello de luz que cruza la foto cuando termina de revelarse. */
+  .portrait-shine {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
+    background: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / 0.35) 50%, transparent 62%);
+  }
+</style>
+
+<script>
+  import { gsap } from "gsap";
+  import { ScrollTrigger } from "gsap/ScrollTrigger";
+
+  gsap.registerPlugin(ScrollTrigger);
+  const DESKTOP = { near: 130, far: 100, yearInset: 15, scrollPerYear: 0.5, scrub: 0.55 };
+  const MOBILE = { near: 84, far: 64, yearInset: 9, scrollPerYear: 0.45, scrub: 0.35 };
+  const VISIBLE_DISTANCE = 3.4;
+
+  type Config = typeof DESKTOP;
+
+  let mm: gsap.MatchMedia | undefined;
+
+  function buildHistory(root: HTMLElement, cfg: Config) {
+    const stage = root.querySelector<HTMLElement>("[data-stage]");
+    const timelineEl = root.querySelector<HTMLElement>("[data-timeline]");
+    const items = gsap.utils.toArray<HTMLElement>("[data-item]", root);
+    const n = items.length;
+    if (!stage || !timelineEl || n < 2) return;
+
+    const heroContent = root.querySelector<HTMLElement>("[data-hero-content]");
+    const heroImage = root.querySelector<HTMLElement>("[data-hero-image]");
+    const heroCue = root.querySelector<HTMLElement>("[data-hero-cue]");
+    const line = root.querySelector<HTMLElement>("[data-line]");
+
+    // El modo animado cambia el layout (ver CSS). Ocurre antes del primer
+    // pintado útil: la cabecera mide 100svh en ambos modos, así que no hay salto visible.
+    root.setAttribute("data-animated", "");
+
+    // ---- Rueda de años -------------------------------------------------
+    const rows = items.map((item) => {
+      const year = item.querySelector<HTMLElement>("[data-year]")!;
+      const dot = item.querySelector<HTMLElement>("[data-dot]")!;
+      const desc = item.querySelector<HTMLElement>("[data-desc]")!;
+
+      // Registra los estilos iniciales en el contexto para que matchMedia los revierta.
+      gsap.set(item, { yPercent: -50, opacity: 0 });
+      gsap.set(year, { x: 0, scale: 1, opacity: 1 });
+      gsap.set(dot, { scale: 1 });
+      gsap.set(desc, { opacity: 1, y: 0 });
+
+      return {
+        desc,
+        visible: false,
+        setItemY: gsap.quickSetter(item, "y", "px"),
+        setItemOpacity: gsap.quickSetter(item, "opacity"),
+        setYearX: gsap.quickSetter(year, "x", "px"),
+        setYearScaleX: gsap.quickSetter(year, "scaleX"),
+        setYearScaleY: gsap.quickSetter(year, "scaleY"),
+        setYearOpacity: gsap.quickSetter(year, "opacity"),
+        setDotScaleX: gsap.quickSetter(dot, "scaleX"),
+        setDotScaleY: gsap.quickSetter(dot, "scaleY"),
+        setDescOpacity: gsap.quickSetter(desc, "opacity"),
+        setDescY: gsap.quickSetter(desc, "y", "px"),
+      };
+    });
+
+    // p = posición continua en la lista (0 = primer año, n-1 = último).
+    const state = { p: 0 };
+    let descriptionGaps: number[];
+
+    function measureDescriptions() {
+      const heights = rows.map(({ desc }) => desc.offsetHeight);
+      descriptionGaps = heights.slice(1).map((height, i) =>
+        Math.max(28, (heights[i] + height) / 2 + 8 - cfg.near)
+      );
+    }
+
+    function render() {
+      const p = state.p;
+      const descriptionGap = descriptionGaps[Math.floor(p)] ?? 0;
+
+      rows.forEach((row, i) => {
+        const delta = i - p;
+        const distance = Math.abs(delta);
+        if (distance >= VISIBLE_DISTANCE) {
+          if (row.visible) row.setItemOpacity(0);
+          row.visible = false;
+          return;
+        }
+
+        row.visible = true;
+        // El centro gana tamaño y espacio de forma continua, también al invertir el scroll.
+        const focus = Math.exp(-1.2 * distance ** 1.5);
+        const offset = delta * (cfg.far + (2 * (cfg.near - cfg.far)) / (1 + distance));
+        const edge = gsap.utils.clamp(0, 1, VISIBLE_DISTANCE - distance);
+        const description = Math.max(0, 1 - distance);
+        const yearScale = 0.16 + 0.84 * focus;
+        const dotScale = 0.62 + 0.38 * focus;
+
+        row.setItemY(offset);
+        row.setItemOpacity(edge * edge * (3 - 2 * edge));
+        row.setYearX(-cfg.yearInset * (0.25 + 0.75 * focus));
+        row.setYearScaleX(yearScale);
+        row.setYearScaleY(yearScale);
+        row.setYearOpacity(0.52 + 0.48 * Math.exp(-distance));
+        row.setDotScaleX(dotScale);
+        row.setDotScaleY(dotScale);
+        // Separa los textos mientras se cruzan para que puedan leerse al pausar entre años.
+        row.setDescOpacity(description * description * (3 - 2 * description));
+        row.setDescY(descriptionGap * gsap.utils.clamp(-1, 1, delta));
+      });
+    }
+
+    measureDescriptions();
+    render();
+
+    // ---- Línea de tiempo maestra (ligada al scroll) -----------------------
+    // Unidades de tiempo:  [0 → INTRO] la cabecera se va y aparece la cronología
+    //                      [INTRO → INTRO + n-1] un año por unidad
+    //                      [... → total] se sostiene el último año y la cronología sale
+    const INTRO = 1;
+    const OUTRO = 0.9;
+    const lastYearTime = INTRO + (n - 1);
+    const total = lastYearTime + OUTRO;
+
+    const tl = gsap.timeline({
+      defaults: { ease: "none" },
+      scrollTrigger: {
+        trigger: stage,
+        start: "top top",
+        end: () => `+=${Math.round(stage.clientHeight * cfg.scrollPerYear * total)}`,
+        pin: true,
+        scrub: cfg.scrub,
+        anticipatePin: 1,
+        invalidateOnRefresh: true,
+        onRefresh: () => {
+          measureDescriptions();
+          render();
+        },
+      },
+    });
+
+    // 1) La cabecera desaparece
+    if (heroContent) tl.to(heroContent, { opacity: 0, y: -70, scale: 0.96, duration: 0.7 }, 0);
+    if (heroCue) tl.to(heroCue, { opacity: 0, duration: 0.25 }, 0);
+    if (heroImage) tl.to(heroImage, { opacity: 0, scale: 1.15, duration: INTRO }, 0);
+
+    // 2) La cronología aparece y la línea se dibuja
+    tl.fromTo(timelineEl, { opacity: 0 }, { opacity: 1, duration: 0.6 }, 0.4);
+    if (line) tl.fromTo(line, { scaleY: 0 }, { scaleY: 1, duration: 0.7 }, 0.3);
+
+    // 3) Recorrido por los años
+    tl.to(state, { p: n - 1, duration: n - 1, onUpdate: render }, INTRO);
+
+    // 4) Salida: la cronología se desvanece y la página sigue con la historia
+    tl.fromTo(
+      timelineEl,
+      { opacity: 1, y: 0 },
+      { opacity: 0, y: -60, duration: 0.6, immediateRender: false },
+      total - 0.6
+    );
+
+    // ---- Historia + retrato (se crean después del pin para respetar el orden) ----
+    const story = root.querySelector<HTMLElement>("[data-story]");
+
+    if (story) {
+      // Texto: las palabras se "encienden" a medida que se avanza.
+      const words = gsap.utils.toArray<HTMLElement>("[data-word]", story);
+      const textBlock = story.querySelector<HTMLElement>("[data-story-text]");
+
+      if (words.length && textBlock) {
+        gsap.set(words, { opacity: 0.15 });
+        gsap.to(words, {
+          opacity: 1,
+          ease: "none",
+          stagger: 0.12,
+          duration: 0.6,
+          scrollTrigger: {
+            trigger: textBlock,
+            start: "top 85%",
+            end: "bottom 50%",
+            scrub: 0.5,
+          },
+        });
+      }
+
+      // Retrato: degradé + revelado + polaroid + destello.
+      const figure = story.querySelector<HTMLElement>("[data-portrait]");
+      const frame = story.querySelector<HTMLElement>("[data-portrait-frame]");
+      const photo = story.querySelector<HTMLElement>("[data-portrait-img]");
+      const shine = story.querySelector<HTMLElement>("[data-shine]");
+      const caption = story.querySelector<HTMLElement>("[data-portrait-caption]");
+
+      if (figure && frame && photo) {
+        const photoTl = gsap.timeline({
+          scrollTrigger: {
+            trigger: figure,
+            start: "top 80%",
+            toggleActions: "play none none reverse",
+          },
+        });
+
+        photoTl
+          // El marco aparece de abajo hacia arriba con un degradé y se acomoda inclinado.
+          .fromTo(
+            frame,
+            { "--reveal": -35, rotate: -7, y: 70, scale: 0.9 },
+            { "--reveal": 100, rotate: 1.5, y: 0, scale: 1, duration: 1.6, ease: "power3.out" },
+            0
+          )
+          // La foto se "revela": de oscura, contrastada y borrosa a nítida.
+          .fromTo(
+            photo,
+            { filter: "grayscale(1) contrast(1.9) brightness(0.3) blur(10px)", scale: 1.25 },
+            { filter: "grayscale(1) contrast(1) brightness(1) blur(0px)", scale: 1, duration: 2.2, ease: "power2.out" },
+            0.1
+          );
+
+        if (shine) {
+          photoTl.fromTo(
+            shine,
+            { xPercent: -130, opacity: 1 },
+            { xPercent: 130, opacity: 1, duration: 1.1, ease: "power2.inOut" },
+            1.3
+          );
+        }
+        if (caption) {
+          photoTl.fromTo(caption, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.6 }, 1.5);
+        }
+      }
+    }
+
+    // ---- Entrada de la cabecera al cargar -------------------------------------
+    const heroIntro = root.querySelectorAll("[data-hero-title], [data-hero-sub]");
+    gsap.from(heroIntro, { y: 28, opacity: 0, duration: 0.9, ease: "power3.out", stagger: 0.14, delay: 0.1 });
+
+    // Limpieza: vuelve al modo estático (cambio de breakpoint o de página).
+    return () => {
+      root.removeAttribute("data-animated");
+    };
+  }
+
+  function setupBackToTop() {
+    document.querySelector<HTMLButtonElement>("[data-back-to-top]")?.addEventListener("click", () => {
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+    });
+  }
+
+  function initHistory() {
+    mm?.revert();
+    mm = undefined;
+
+    const root = document.querySelector<HTMLElement>("[data-history]");
+    if (!root) return;
+
+    setupBackToTop();
+
+    // Con "reducir movimiento" no se activa ninguna condición: la página queda
+    // en modo estático (cabecera + lista de años + historia), sin animaciones.
+    mm = gsap.matchMedia();
+    mm.add(
+      {
+        desktop: "(min-width: 768px) and (prefers-reduced-motion: no-preference)",
+        mobile: "(width < 768px) and (prefers-reduced-motion: no-preference)",
+      },
+      (context) => {
+        const { desktop } = context.conditions as { desktop?: boolean; mobile?: boolean };
+        return buildHistory(root, desktop ? DESKTOP : MOBILE);
+      }
+    );
+  }
+
+  document.addEventListener("astro:page-load", initHistory);
+
+  // Con las view transitions: limpia todo antes de cambiar de página.
+  document.addEventListener("astro:before-swap", () => {
+    mm?.revert();
+    mm = undefined;
+  });
+</script>

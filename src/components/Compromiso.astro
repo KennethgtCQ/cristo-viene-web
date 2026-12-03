@@ -3,7 +3,15 @@ import HandshakeIcon from "../icons/icon_hanshake.svg";
 import PeopleIcon from "../icons/icon_people.svg";
 import EarthIcon from "../icons/icon_earth.svg";
 
-const items = [
+const icons = {
+  handshake: HandshakeIcon,
+  people: PeopleIcon,
+  earth: EarthIcon,
+};
+
+type IconName = keyof typeof icons;
+
+const items: { title: string; text: string; icon: IconName }[] = [
   {
     title: "Cordialidad familiar",
     text: "Nos esforzamos por brindar la mejor atención a quien nos visita para que nos conozca y así pueda tener una visión clara de lo que hacemos y creemos.",
@@ -21,11 +29,6 @@ const items = [
   },
 ];
 
-const icons = {
-  handshake: HandshakeIcon,
-  people: PeopleIcon,
-  earth: EarthIcon,
-};
 ---
 
 <section id="conocenos" class="px-6 py-20 md:py-28">
