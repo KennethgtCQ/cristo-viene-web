@@ -346,7 +346,8 @@ const words = STORY.paragraph.split(/\s+/);
 
   gsap.registerPlugin(ScrollTrigger);
   const DESKTOP = { near: 130, far: 100, yearInset: 15, scrollPerYear: 0.5, scrub: 0.55 };
-  const MOBILE = { near: 84, far: 64, yearInset: 9, scrollPerYear: 0.45, scrub: 0.35 };
+  // Un gesto corto recorre más de la cronología y la animación sigue al dedo más de cerca.
+  const MOBILE = { near: 84, far: 64, yearInset: 9, scrollPerYear: 0.34, scrub: 0.22 };
   const VISIBLE_DISTANCE = 3.4;
 
   type Config = typeof DESKTOP;
